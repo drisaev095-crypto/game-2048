@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neon 2048 Cyberpunk</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background: #03020d;
+            color: #fff;
+            font-family: 'Segoe UI', Roboto, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+            user-select: none;
+        }
+        #gameContainer {
+            position: relative;
+            width: 360px;
+            text-align: center;
+        }
+        h1 {
+            font-size: 46px;
+            margin: 0 0 10px 0;
+            color: #00ffff;
+            text-shadow: 0 0 15px rgba(0,255,255,0.6), 3px 3px 0px #ff0055;
+            letter-spacing: 2px;
+        }
+        #scoreBox {
+            font-size: 20px;
+            font-weight: bold;
+            color: #00ff87;
+            margin-bottom: 20px;
+            text-shadow: 0 0 10px rgba(0,255,135,0.3);
+        }
+        #grid {
+            width: 360px;
+            height: 360px;
+            background: #09061c;
+            border: 3px solid #1a1a3a;
+            box-shadow: 0 0 30px rgba(0, 255, 255, 0.15);
+            border-radius: 8px;
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            grid-template-rows: repeat(4, 1fr);
+            gap: 10px;
+            padding: 10px;
+            box-sizing: border-box;
+        }
+        .cell {
+            background: rgba(26, 26, 58, 0.3);
+            border-radius: 6px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 24px;
+            font-weight: bold;
+            transition: all 0.1s ease;
+            box-shadow: inset 0 0 5px rgba(255,255,255,0.05);
+        }
+        .tile-2 { background: #131135; color: #00ffff; text-shadow: 0 0 8px #00ffff; }
+        .tile-4 { background: #1f113a; color: #ff007f; text-shadow: 0 0 8px #ff007f; }
+        .tile-8 { background: #2d0e30; color: #ff5722; text-shadow: 0 0 8px #ff5722; }
+        .tile-16 { background: #3a0d1e; color: #ffeb3b; text-shadow: 0 0 8px #ffeb3b; }
+        .tile-32 { background: #0d3a27; color: #00ff87; text-shadow: 0 0 8px #00ff87; }
+        .tile-64 { background: #0d343a; color: #00e5ff; text-shadow: 0 0 10px #00e5ff; }
+        .tile-128 { background: #260d3a; color: #b388ff; box-shadow: 0 0 10px #b388ff; }
+        .tile-256 { background: #3a0d33; color: #ff80ab; box-shadow: 0 0 12px #ff80ab; }
+        .tile-512 { background: #3a220d; color: #ffd740; box-shadow: 0 0 14px #ffd740; }
+        .tile-1024 { background: #0d123a; color: #18ffff; box-shadow: 0 0 16px #18ffff; }
+        .tile-2048 { background: #ff0055; color: #fff; box-shadow: 0 0 25px #ff0055; animation: pulse 1s infinite alternate; }
+
+        @keyframes pulse {
+            0% { transform: scale(1); box-shadow: 0 0 20px #ff0055; }
+            100% { transform: scale(1.03); box-shadow: 0 0 35px #ff0055; }
+        }
+
+        .screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: rgba(4, 4, 15, 0.95);
+            z-index: 10;
+            border-radius: 8px;
+            backdrop-filter: blur(4px);
+        }
+        button {
+            padding: 12px 40px;
+            font-size: 20px;
+            font-weight: bold;
+            background: linear-gradient(45deg, #00ff87, #00ffff);
+            color: #03020d;
+            border: none;
+            cursor: pointer;
+            border-radius: 25px;
+            box-shadow: 0 0 20px rgba(0, 255, 135, 0.4);
+            transition: 0.15s ease;
+            text-transform: uppercase;
+            margin-top: 15px;
+        }
+        button:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 25px #00ffff;
+        }
+        .hidden { display: none !important; }
+        #hint { font-size: 12px; color: #444; margin-top: 15px; }
+    </style>
+</head>
+<body>
+
+<div id="gameContainer">
+    <h1>NEON 2048</h1>
+    <div id="scoreBox">СЧЕТ: <span id="score">0</span></div>
+
+    <div id="grid"></div>
+
+    <div id="gameOverScreen" class="screen hidden">
+        <h1 style="color: #ff0055; text-shadow: 0 0 15px #ff0055;">ХОДОВ НЕТ</h1>
+        <p>Игра окончена!</p>
+        <button id="restartBtn">ИГРАТЬ СНОВА</button>
+    </div>
+
+    <div id="winScreen" class="screen hidden">
+        <h1 style="color: #00ff87; text-shadow: 0 0 15px #00ff87;">МАТРИЦА ВЗЛОМАНА!</h1>
+        <p>Вы собрали плитку 2048!</p>
+        <button id="continueBtn">ПРОДОЛЖИТЬ</button>
+    </div>
+    
+    <div id="hint">Управление: Используйте СТРЕЛОЧКИ на клавиатуре или клавиши WASD.</div>
+</div>
+<script>
+const gridElement = document.getElementById('grid');
+const scoreElement = document.getElementById('score');
+const gameOverScreen = document.getElementById('gameOverScreen');
+const winScreen = document.getElementById('winScreen');
+const restartBtn = document.getElementById('restartBtn');
+const continueBtn = document.getElementById('continueBtn');
+
+let board = [];
+let score = 0;
+let winDeclared = false;
+
+window.addEventListener('keydown', handleKeyDown);
+restartBtn.addEventListener('click', createBoard);
+continueBtn.addEventListener('click', () => winScreen.classList.add('hidden'));
+
+for (let i = 0; i < 16; i++) {
+    const cell = document.createElement('div');
+    cell.classList.add('cell');
+    cell.id = 'cell-' + i;
+    gridElement.appendChild(cell);
+}
+
+createBoard();
+
+function createBoard() {
+    gameOverScreen.classList.add('hidden');
+    winScreen.classList.add('hidden');
+    board = Array(16).fill(0);
+    score = 0;
+    winDeclared = false;
+    scoreElement.textContent = score;
+    
+    spawnTile();
+    spawnTile();
+    updateUI();
+}
+
+function spawnTile() {
+    const emptyCells = [];
+    board.forEach((val, index) => { if (val === 0) emptyCells.push(index); });
+    
+    if (emptyCells.length > 0) {
+        const randomIndex = emptyCells[Math.floor(Math.random() * emptyCells.length)];
+        board[randomIndex] = Math.random() < 0.9 ? 2 : 4;
+    }
+}
+
+function updateUI() {
+    board.forEach((val, index) => {
+        const cell = document.getElementById('cell-' + index);
+        cell.className = 'cell';
+        cell.textContent = val === 0 ? '' : val;
+        if (val > 0) {
+            cell.classList.add('tile-' + val);
+        }
+    });
+}
+
+function handleKeyDown(e) {
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+        e.preventDefault();
+    }
+
+    let moved = false;
+    const code = e.code;
+
+    if (code === 'ArrowLeft' || code === 'KeyA') moved = moveLeft();
+    if (code === 'ArrowRight' || code === 'KeyD') moved = moveRight();
+    if (code === 'ArrowUp' || code === 'KeyW') moved = moveUp();
+    if (code === 'ArrowDown' || code === 'KeyS') moved = moveDown();
+
+    if (moved) {
+        spawnTile();
+        updateUI();
+        checkGameStatus();
+    }
+}
+
+function slideRow(row) {
+    let arr = row.filter(val => val);
+    let missing = 4 - arr.length;
+    let zeros = Array(missing).fill(0);
+    return arr.concat(zeros);
+}
+
+function combineRow(row) {
+    for (let i = 0; i < 3; i++) {
+        if (row[i] !== 0 && row[i] === row[i + 1]) {
+            row[i] = row[i] * 2;
+            row[i + 1] = 0;
+            score += row[i];
+            scoreElement.textContent = score;
+        }
+    }
+    return row;
+}
+
+function processRow(row) {
+    row = slideRow(row);
+    row = combineRow(row);
+    row = slideRow(row);
+    return row;
+}
+
+function moveLeft() {
+    let oldBoard = [...board];
+    for (let i = 0; i < 16; i += 4) {
+        let row = [board[i], board[i+1], board[i+2], board[i+3]];
+        let newRow = processRow(row);
+        board[i] = newRow[0]; board[i+1] = newRow[1]; board[i+2] = newRow[2]; board[i+3] = newRow[3];
+    }
+    return JSON.stringify(oldBoard) !== JSON.stringify(board);
+}
+
+function moveRight() {
+    let oldBoard = [...board];
+    for (let i = 0; i < 16; i += 4) {
+        let row = [board[i+3], board[i+2], board[i+1], board[i]];
+        let newRow = processRow(row);
+        board[i+3] = newRow[0]; board[i+2] = newRow[1]; board[i+1] = newRow[2]; board[i] = newRow[3];
+    }
+    return JSON.stringify(oldBoard) !== JSON.stringify(board);
+}
+
+function moveUp() {
+    let oldBoard = [...board];
+    for (let i = 0; i < 4; i++) {
+        let row = [board[i], board[i+4], board[i+8], board[i+12]];
+        let newRow = processRow(row);
+        board[i] = newRow[0]; board[i+4] = newRow[1]; board[i+8] = newRow[2]; board[i+12] = newRow[3];
+    }
+    return JSON.stringify(oldBoard) !== JSON.stringify(board);
+}
+
+function moveDown() {
+    let oldBoard = [...board];
+    for (let i = 0; i < 4; i++) {
+        let row = [board[i+12], board[i+8], board[i+4], board[i]];
+        let newRow = processRow(row);
+        board[i+12] = newRow[0]; board[i+8] = newRow[1]; board[i+4] = newRow[2]; board[i] = newRow[3];
+    }
+    return JSON.stringify(oldBoard) !== JSON.stringify(board);
+}
+
+function checkGameStatus() {
+    if (board.includes(2048) && !winDeclared) {
+        winScreen.classList.remove('hidden');
+        winDeclared = true;
+    }
+
+    if (!board.includes(0)) {
+        let canMove = false;
+        for (let i = 0; i < 16; i += 4) {
+            if (board[i] === board[i+1] || board[i+1] === board[i+2] || board[i+2] === board[i+3]) canMove = true;
+        }
+        for (let i = 0; i < 4; i++) {
+            if (board[i] === board[i+4] || board[i+4] === board[i+8] || board[i+8] === board[i+12]) canMove = true;
+        }
+        if (!canMove) {
+            gameOverScreen.classList.remove('hidden');
+        }
+    }
+}
+</script>
+</body>
+</html>
